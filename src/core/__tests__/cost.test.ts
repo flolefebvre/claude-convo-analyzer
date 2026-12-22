@@ -146,6 +146,38 @@ describe("computeCost — known resolved models", () => {
     expect(priceTokenSplit(split({ cacheWrite5m: 1_000_000 }), "claude-sonnet-5-5").usd).toBe(2.5);
     expect(priceTokenSplit(split({ cacheWrite1h: 1_000_000 }), "claude-sonnet-5-5").usd).toBe(4);
   });
+
+  it("prices claude-opus-5-6 at $4/$20 per MTok (same base rates as opus-5-5)", () => {
+    // 1M input @ $4 + 1M output @ $20 = $24.
+    const result = computeCost(tokens({ input: 1_000_000, output: 1_000_000 }), "claude-opus-5-6");
+    expect(result).toEqual({ usd: 24, unpriced: false, approximate: false });
+  });
+
+  it("prices claude-opus-5-6 cache reads at $0.20/MTok (0.05x input, not the standard 0.1x)", () => {
+    const result = computeCost(tokens({ cacheRead: 1_000_000 }), "claude-opus-5-6");
+    expect(result).toEqual({ usd: 0.2, unpriced: false, approximate: false });
+  });
+
+  it("prices claude-opus-5-6 cache writes at the standard multipliers ($5 5m / $8 1h per MTok)", () => {
+    expect(priceTokenSplit(split({ cacheWrite5m: 1_000_000 }), "claude-opus-5-6").usd).toBe(5);
+    expect(priceTokenSplit(split({ cacheWrite1h: 1_000_000 }), "claude-opus-5-6").usd).toBe(8);
+  });
+
+  it("prices claude-sonnet-5-6 at $2/$10 per MTok (same base rates as sonnet-5-5)", () => {
+    // 1M input @ $2 + 1M output @ $10 = $12.
+    const result = computeCost(tokens({ input: 1_000_000, output: 1_000_000 }), "claude-sonnet-5-6");
+    expect(result).toEqual({ usd: 12, unpriced: false, approximate: false });
+  });
+
+  it("prices claude-sonnet-5-6 cache reads at $0.10/MTok (0.05x input, not the standard 0.1x)", () => {
+    const result = computeCost(tokens({ cacheRead: 1_000_000 }), "claude-sonnet-5-6");
+    expect(result).toEqual({ usd: 0.1, unpriced: false, approximate: false });
+  });
+
+  it("prices claude-sonnet-5-6 cache writes at the standard multipliers ($2.50 5m / $4 1h per MTok)", () => {
+    expect(priceTokenSplit(split({ cacheWrite5m: 1_000_000 }), "claude-sonnet-5-6").usd).toBe(2.5);
+    expect(priceTokenSplit(split({ cacheWrite1h: 1_000_000 }), "claude-sonnet-5-6").usd).toBe(4);
+  });
 });
 
 function split(partial: Partial<TokenSplit>): TokenSplit {
@@ -181,16 +213,16 @@ describe("computeCost — merged cacheWrite is priced at the 5m tier", () => {
 });
 
 describe("computeCost — bare aliases price at family-latest, flagged approximate", () => {
-  it("prices `opus` at claude-opus-5-5 (family-latest) rates and flags approximate (still priced)", () => {
+  it("prices `opus` at claude-opus-5-6 (family-latest) rates and flags approximate (still priced)", () => {
     const alias = computeCost(tokens({ input: 1_000_000 }), "opus");
-    const resolved = computeCost(tokens({ input: 1_000_000 }), "claude-opus-5-5");
+    const resolved = computeCost(tokens({ input: 1_000_000 }), "claude-opus-5-6");
     expect(alias.usd).toBe(resolved.usd);
     expect(alias.unpriced).toBe(false);
     expect(alias.approximate).toBe(true);
   });
 
-  it("prices `sonnet` at claude-sonnet-5-5 (family-latest) rates, approximate", () => {
-    // Cache reads tell sonnet-5-5 ($0.10/MTok) from sonnet-5 ($0.20/MTok); base rates are equal.
+  it("prices `sonnet` at claude-sonnet-5-6 (family-latest) rates, approximate", () => {
+    // Cache reads tell sonnet-5-6 ($0.10/MTok) from sonnet-5 ($0.20/MTok); base rates are equal.
     const result = computeCost(tokens({ cacheRead: 1_000_000 }), "sonnet");
     expect(result).toEqual({ usd: 0.1, unpriced: false, approximate: true });
   });
@@ -321,7 +353,12 @@ describe("resolveModel — shared resolution logic", () => {
 
   it("maps a bare alias to family-latest and flags approximate", () => {
     expect(resolveModel("opus")).toEqual({
-      key: "claude-opus-5-5",
+      key: "claude-opus-5-6",
+      approximate: true,
+      unpriced: false,
+    });
+    expect(resolveModel("sonnet")).toEqual({
+      key: "claude-sonnet-5-6",
       approximate: true,
       unpriced: false,
     });
